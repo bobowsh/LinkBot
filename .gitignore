@@ -1,0 +1,9 @@
+node_modules/
+runtime/node_modules/
+# Build output; the NSIS include beside it is source.
+build/*
+!build/installer.nsh
+dist-pack/
+.npm-cache/
+tmp/
+*.log

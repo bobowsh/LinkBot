@@ -1,0 +1,37 @@
+# The app id names the Windows uninstall entry and the single-instance lock.
+appId: com.linkbot.desktop
+productName: LinkBot
+artifactName: LinkBot-${version}-${os}-${arch}.${ext}
+directories:
+  # Outside the app folder: a build output inside it would be picked up as source by the next build.
+  output: dist-pack
+files:
+  # Only the shell. The DSH runtime is not here: it travels as one 7z archive (extraResources).
+  - package.json
+  - src/**
+  - '!**/*.map'
+asar: true
+# node-pty, sharp and koffi come from the runtime's npm install as prebuilt binaries; a rebuild
+# would compile node-pty from source and needs a C++ toolchain.
+npmRebuild: false
+# Packs build/dsh-runtime.7z when it is missing and puts a 7za for portable copies in build/tools.
+beforePack: ./scripts/before-pack.mjs
+extraResources:
+  # The DSH runtime, packed by scripts/pack-runtime.mjs. The installer unpacks it into
+  # resources/dsh-runtime and deletes it; a portable copy unpacks it on first start.
+  - from: build/dsh-runtime.7z
+    to: dsh-runtime.7z
+  - from: build/tools
+    to: tools
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  include: build/installer.nsh
+  installerLanguages: [zh_CN, en_US]
+  multiLanguageInstaller: true

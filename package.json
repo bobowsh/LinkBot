@@ -1,0 +1,23 @@
+{
+  "name": "linkbot",
+  "productName": "LinkBot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "LinkBot: a desktop shell for DeepSeek Harness (DSH), running DSH's own web interface on its own pinned DSH runtime.",
+  "author": "LinkBot",
+  "license": "MIT",
+  "type": "module",
+  "main": "src/main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "runtime": "node scripts/prepare-runtime.mjs",
+    "runtime:pack": "node scripts/pack-runtime.mjs",
+    "pack": "electron-builder --dir --publish never",
+    "dist": "electron-builder --publish never",
+    "check-runtime": "node scripts/check-runtime.mjs"
+  },
+  "devDependencies": {
+    "electron": "44.7.0",
+    "electron-builder": "26.17.0"
+  }
+}
