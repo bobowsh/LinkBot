@@ -1,4 +1,4 @@
-// LinkBot's shell: it prepares the DSH runtime, runs the DSH Host as a child process, and shows
+// LinkBots' shell: it prepares the DSH runtime, runs the DSH Host as a child process, and shows
 // DSH's own web interface in the window. There is no interface of its own beyond the boot page.
 import { app, BrowserWindow, ipcMain, Menu, session, shell } from 'electron'
 import { mkdirSync } from 'node:fs'
@@ -9,6 +9,11 @@ import { hostPort } from './host-port.mjs'
 import { resolveLocations, writeLocations } from './locations.mjs'
 import { hostLog } from './logs.mjs'
 import { ensureRuntime } from './runtime.mjs'
+
+// The install directory was renamed from LinkBot to LinkBots, but user data must stay under the
+// original folder so an upgrade still finds its DSH home, remembered locations and host port.
+// Set this before app.ready, while Electron still accepts the override.
+app.setPath('userData', join(app.getPath('appData'), 'LinkBot'))
 
 const here = dirname(fileURLToPath(import.meta.url))
 const appRoot = join(here, '..')
@@ -45,7 +50,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
     show: false,
-    title: 'LinkBot',
+    title: 'LinkBots',
     backgroundColor: '#0f1115',
     webPreferences: {
       preload: join(here, 'preload.cjs'),
@@ -55,7 +60,7 @@ function createWindow() {
     },
   })
   win.once('ready-to-show', () => { win.show() })
-  win.webContents.on('did-finish-load', () => { console.log(`LinkBot: loaded ${win.webContents.getURL()}`) })
+  win.webContents.on('did-finish-load', () => { console.log(`LinkBots: loaded ${win.webContents.getURL()}`) })
   win.on('closed', () => { if (mainWindow === win) mainWindow = undefined })
 
   // The window stays on the Host's origin; everything else is the user's browser. The boot page

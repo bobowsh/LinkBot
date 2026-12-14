@@ -34,7 +34,7 @@ export function loadAppProfile(boot, installAnchor) {
   const profile = boot.loadProfileDirectory('dsh', dir, installAnchor)
   const lost = profile.skippedBundles.filter(({ packageName }) => BUNDLES.includes(packageName))
   if (lost.length > 0) {
-    throw new Error(`LinkBot 无法加载自带的 DSH 组件：\n${lost.map(({ packageName, reason }) => `${packageName}: ${reason}`).join('\n')}`)
+    throw new Error(`LinkBots 无法加载自带的 DSH 组件：\n${lost.map(({ packageName, reason }) => `${packageName}: ${reason}`).join('\n')}`)
   }
   return profile
 }

@@ -16,7 +16,7 @@
     Pop $0
     SetOutPath "$INSTDIR"
     ${If} $0 != ""
-      DetailPrint "LinkBot: the DSH runtime archive could not be unpacked ($0); the first start will try again."
+      DetailPrint "LinkBots: the DSH runtime archive could not be unpacked ($0); the first start will try again."
     ${Else}
       Delete "$INSTDIR\resources\dsh-runtime.7z"
     ${EndIf}
