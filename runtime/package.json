@@ -2,7 +2,7 @@
   "name": "linkbot-dsh-runtime",
   "version": "0.1.0",
   "private": true,
-  "description": "The DSH runtime LinkBot ships: a pinned @deepseek-ai/dsh installation and the bundles its desktop profile boots. Packed into build/dsh-runtime.7z by scripts/pack-runtime.mjs.",
+  "description": "The DSH runtime LinkBots ships: a pinned @deepseek-ai/dsh installation and the bundles its desktop profile boots. Packed into build/dsh-runtime.7z by scripts/pack-runtime.mjs.",
   "license": "MIT",
   "dependencies": {
     "@deepseek-ai/cordis-plugin-group": "1.1.0",

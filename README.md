@@ -1,6 +1,6 @@
-# LinkBot
+# LinkBots
 
-LinkBot 是一个 DSH（DeepSeek Harness）桌面版：Electron 壳 + 自带的 DSH 运行时，界面就是 DSH 自己的 Web 前端。
+LinkBots 是一个 DSH（DeepSeek Harness）桌面版：Electron 壳 + 自带的 DSH 运行时，界面就是 DSH 自己的 Web 前端。
 
 - 壳只负责窗口、生命周期和打包，不带任何自有 UI（只有一个启动页）。
 - DSH 运行时是一个独立的 npm 工程（`runtime/`），打包时用 7z 压成一个 `dsh-runtime.7z`。
@@ -28,7 +28,7 @@ profile 名为 `linkbot`，bundle 只有 `@deepseek-ai/dsh-base` 和 `@deepseek-
 | `src/host.mjs` | Host 子进程入口：导入运行时里的 DSH 并启动 profile |
 | `src/host-process.mjs` | 子进程的启动、输出脱敏、关闭 |
 | `src/runtime.mjs` | 运行时目录定位、7z 解压、校验 |
-| `src/boot/` | 启动页（进度与失败原因），LinkBot 自己的 |
+| `src/boot/` | 启动页（进度与失败原因），LinkBots 自己的 |
 | `runtime/package.json` | DSH 运行时依赖（钉住 `@deepseek-ai/dsh` 版本） |
 | `scripts/prepare-runtime.mjs` | 在 `runtime/` 里执行 npm 安装 |
 | `scripts/pack-runtime.mjs` | 把 `runtime/` 压成 `build/dsh-runtime.7z` |

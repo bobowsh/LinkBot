@@ -1,7 +1,7 @@
 # The app id names the Windows uninstall entry and the single-instance lock.
-appId: com.linkbot.desktop
-productName: LinkBot
-artifactName: LinkBot-${version}-${os}-${arch}.${ext}
+appId: com.linkbots.desktop
+productName: LinkBots
+artifactName: LinkBots-${version}-${os}-${arch}.${ext}
 directories:
   # Outside the app folder: a build output inside it would be picked up as source by the next build.
   output: dist-pack
