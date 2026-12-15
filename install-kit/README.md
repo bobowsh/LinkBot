@@ -53,13 +53,24 @@ D:\LinkBots\app\LinkBots.exe --no-sandbox
 node D:\LinkBots\tools\sync-data.mjs --check
 ```
 
+`--check` 打印的「缺 N 个 / 时间戳较新 M 个」只是粗略参考，不作为「要不要同步」的判断：
+时间戳容差在文件系统之间不一致（robocopy 自己也有约 2 秒容差），真正逐文件比对的是
+robocopy。所以拿不准就照常跑一次同步，它不会重复复制没变的文件。
+
 ## 回退到旧版
 
 双击 `D:\LinkBots\回退到旧数据.cmd`：它只把 `%APPDATA%\LinkBot\locations.json` 指回
 `D:\LinkBot\data`，然后你启动旧的 Link Harness 即可（程序仍在 `D:\LinkBot\app`）。
+写盘是「临时文件 + rename」的原子替换，不会留下半截指针文件。
 
-不要用 `locations.json.bak-*` 去覆盖恢复——那份备份指向的是 `%APPDATA%\LinkBot\data`
-这个空骨架目录，覆盖后会表现为「数据全丢」。
+`locations.json.bak-*` 有两种，别搞混：
+
+| 备份 | 内容 | 能不能用来恢复 |
+| --- | --- | --- |
+| `locations.json.bak-20261216-005031`（迁移前手工留的） | 指向 `%APPDATA%\LinkBot\data` 这个空骨架目录 | **不能**。覆盖后表现为「数据全丢」 |
+| `locations.json.bak-<时间戳>`（每次跑回退脚本自动留的） | 记的是脚本运行前的指针（通常指向 `D:\LinkBots\data`） | 能，是有效的恢复点 |
+
+一句话：要恢复就**指向真正有数据的目录**，不要照抄某份 .bak 的内容。
 
 ## 卸载 / 重装
 
