@@ -11,5 +11,8 @@ if errorlevel 1 (
   exit /b 1
 )
 node "%~dp0tools\restore-old-data.mjs"
+rem 先把退出码存下来：pause 会覆盖 ERRORLEVEL。
+set "CODE=%ERRORLEVEL%"
+echo.
 pause
-exit /b %ERRORLEVEL%
+exit /b %CODE%
