@@ -49,28 +49,33 @@ function walk(root, dir = root, out = []) {
   return out
 }
 
-// 只做报告用的粗略统计，不用它决定要不要同步：时间戳比较的容差在各文件系统上不同
+// --check 的粗略统计：只报告，不用它决定要不要同步。时间戳比较的容差在各文件系统上不同
 // （robocopy 自己也有约 2 秒容差），拿它当门控会漏掉秒级内的更新。是否复制一律交给
 // robocopy 判断，它对每个文件逐个比对大小和时间戳。
-const srcFiles = walk(SRC)
-let missing = 0
-let newer = 0
-for (const rel of srcFiles) {
-  const target = join(DST, rel)
-  if (!existsSync(target)) { missing += 1; continue }
-  if (statSync(join(SRC, rel)).mtimeMs > statSync(target).mtimeMs) newer += 1
+// 正常同步时跳过这段：四万多个文件逐个 stat 只为打印一行参考，不值得。
+if (checkOnly) {
+  const srcFiles = walk(SRC)
+  let missing = 0
+  let newer = 0
+  for (const rel of srcFiles) {
+    const target = join(DST, rel)
+    if (!existsSync(target)) { missing += 1; continue }
+    if (statSync(join(SRC, rel)).mtimeMs > statSync(target).mtimeMs) newer += 1
+  }
+  console.log(`${SRC}：${srcFiles.length} 个文件；${DST} 缺 ${missing} 个、时间戳较新 ${newer} 个（仅供参考）`)
+  // exitCode 而不是 process.exit()：让 stdout 在重定向到管道/文件时能完整刷出。
+  process.exitCode = 0
+} else {
+  // /E 递归含空目录，/XO 只覆盖较旧的目标文件，不删除目标里多出来的内容。
+  const args = [SRC, DST, '/E', '/XO', '/R:1', '/W:1', '/MT:16', '/XD', join(SRC, 'logs'), '/NFL', '/NDL', '/NJH']
+  const result = spawnSync('robocopy', args, { stdio: ['ignore', 'inherit', 'inherit'] })
+  // robocopy：0 无变化、1 有复制、2 目标有多余文件、3 两者都有，4-7 是 mismatch 类告警，
+  // 均算成功；>=8 才是失败。
+  if (result.status === null || result.status >= 8) {
+    const detail = result.error === undefined ? '' : `（${result.error.message}）`
+    console.error(`[x] 同步失败，robocopy 退出码 ${String(result.status)}${detail}`)
+    process.exitCode = 1
+  } else {
+    console.log(`[ok] 数据已同步（robocopy 退出码 ${String(result.status)}）；旧数据仍保留在 ${SRC}`)
+  }
 }
-console.log(`${SRC}：${srcFiles.length} 个文件；${DST} 缺 ${missing} 个、时间戳较新 ${newer} 个（仅供参考）`)
-
-if (checkOnly) process.exit(0)
-
-// /E 递归含空目录，/XO 只覆盖较旧的目标文件，不删除目标里多出来的内容。
-const args = [SRC, DST, '/E', '/XO', '/R:1', '/W:1', '/MT:16', '/XD', join(SRC, 'logs'), '/NFL', '/NDL', '/NJH']
-const result = spawnSync('robocopy', args, { stdio: ['ignore', 'inherit', 'inherit'] })
-// robocopy：0 无变化、1 有复制、2 目标有多余文件、3 两者都有，均算成功；>=8 才是失败。
-if (result.status === null || result.status >= 8) {
-  const detail = result.error === undefined ? '' : `（${result.error.message}）`
-  console.error(`[x] 同步失败，robocopy 退出码 ${String(result.status)}${detail}`)
-  process.exit(1)
-}
-console.log(`[ok] 数据已同步（robocopy 退出码 ${String(result.status)}）；旧数据仍保留在 ${SRC}`)
