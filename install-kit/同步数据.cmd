@@ -1,21 +1,24 @@
 @echo off
-rem 把旧 DSH 数据目录 D:\LinkBot\data 增量同步到 LinkBots 的 D:\LinkBots\data。
+rem Copy new or changed files from the old DSH home (D:\LinkBot\data) into the
+rem LinkBots home (D:\LinkBots\data). Incremental only: nothing is ever deleted.
 rem
-rem 什么时候用：你还在用旧的 Link Harness（桌面上的「Link Harness」），它一直往
-rem D:\LinkBot\data 写新会话/附件/任务。等你想正式切到 LinkBots 时，先完全退出
-rem 旧 Link Harness，再双击本脚本，然后启动 LinkBots。
+rem When to run it: the old Link Harness keeps writing its own D:\LinkBot\data.
+rem Fully quit it first, run this, then start LinkBots.
 rem
-rem 只复制更新过的文件，不删除任何东西；旧目录原样保留可作备份。
+rem Keep this file ASCII-only: cmd.exe parses .cmd in the OEM code page (936 on a
+rem Chinese Windows), so UTF-8 Chinese text here turns into garbled commands.
+rem chcp 65001 below makes the Node script's UTF-8 output readable instead.
 setlocal
+chcp 65001 >nul
 where node >nul 2>nul
 if errorlevel 1 (
-  echo [x] 没找到 node。请确认 Node.js 已安装并在 PATH 里。
+  echo [x] node not found. Install Node.js or add it to PATH.
   pause
   exit /b 1
 )
 node "%~dp0tools\sync-data.mjs" %*
+rem Save the exit code first: pause overwrites ERRORLEVEL.
 set "CODE=%ERRORLEVEL%"
 echo.
-if "%CODE%"=="0" (echo [ok] 完成) else (echo [x] 未完成，退出码 %CODE%)
 pause
 exit /b %CODE%
