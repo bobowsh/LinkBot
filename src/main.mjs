@@ -1,6 +1,6 @@
 // LinkBots' shell: it prepares the DSH runtime, runs the DSH Host as a child process, and shows
 // DSH's own web interface in the window. There is no interface of its own beyond the boot page.
-import { app, BrowserWindow, ipcMain, Menu, session, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, Menu, nativeTheme, session, shell } from 'electron'
 import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -9,11 +9,14 @@ import { hostPort } from './host-port.mjs'
 import { resolveLocations, writeLocations } from './locations.mjs'
 import { hostLog } from './logs.mjs'
 import { ensureRuntime } from './runtime.mjs'
+import { CAPTION_HEIGHT, captionFill, captionSymbol, cssColor, frameOptions, framelessOn } from './window-frame.mjs'
 
 // The install directory was renamed from LinkBot to LinkBots, but user data must stay under the
 // original folder so an upgrade still finds its DSH home, remembered locations and host port.
-// Set this before app.ready, while Electron still accepts the override.
-app.setPath('userData', join(app.getPath('appData'), 'LinkBot'))
+// Set this before app.ready, while Electron still accepts the override. LINKBOT_USER_DATA points a
+// development run beside the installed app at its own folder, which also keeps its single-instance
+// lock apart from the running install's.
+app.setPath('userData', process.env.LINKBOT_USER_DATA || join(app.getPath('appData'), 'LinkBot'))
 
 const here = dirname(fileURLToPath(import.meta.url))
 const appRoot = join(here, '..')
@@ -44,6 +47,8 @@ const showError = (error) => {
 }
 
 function createWindow() {
+  const dark = nativeTheme.shouldUseDarkColors
+  const frameless = framelessOn(process.platform)
   const win = new BrowserWindow({
     width: 1280,
     height: 820,
@@ -52,16 +57,32 @@ function createWindow() {
     show: false,
     title: 'LinkBots',
     backgroundColor: '#0f1115',
+    // No native title bar and no menu bar: the system window buttons stand over the top of the
+    // page, whose own chrome DSH draws there once the preload marks the document for it.
+    ...frameOptions(process.platform, dark),
     webPreferences: {
       preload: join(here, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // The band's height reaches the preload here; the preload marks the page with it.
+      ...(frameless ? { additionalArguments: [`--linkbot-caption=${CAPTION_HEIGHT}`] } : {}),
     },
   })
   win.once('ready-to-show', () => { win.show() })
   win.webContents.on('did-finish-load', () => { console.log(`LinkBots: loaded ${win.webContents.getURL()}`) })
   win.on('closed', () => { if (mainWindow === win) mainWindow = undefined })
+
+  if (frameless) {
+    // Fullscreen hides the system window buttons, so the page drops the band it reserved for them.
+    const sendFullscreen = () => {
+      if (!win.isDestroyed()) win.webContents.send('window-fullscreen', win.isFullScreen())
+    }
+    win.on('enter-full-screen', sendFullscreen)
+    win.on('leave-full-screen', sendFullscreen)
+    // A reload or a navigation re-registers the preload's listener, so the state is sent again.
+    win.webContents.on('did-finish-load', sendFullscreen)
+  }
 
   // The window stays on the Host's origin; everything else is the user's browser. The boot page
   // (a file:// URL) is only reachable while no Host is running.
@@ -179,43 +200,47 @@ async function restart() {
   await start()
 }
 
+// No menu bar at all: the window shows only the page. The application menu is still set, with
+// every item invisible, because that is what registers the keyboard shortcuts (reload, devtools,
+// zoom, fullscreen, quit and this shell's own commands); Electron draws no menu bar when no
+// top-level item is visible, which is how DSH's own desktop app does it on Windows.
 function buildMenu() {
   const template = [
+    { role: 'reload', visible: false, accelerator: 'CmdOrCtrl+R' },
+    { role: 'forceReload', visible: false, accelerator: 'CmdOrCtrl+Shift+R' },
+    { role: 'toggleDevTools', visible: false },
+    { role: 'toggleDevTools', visible: false, accelerator: 'F12' },
+    { role: 'resetZoom', visible: false, accelerator: 'CmdOrCtrl+0' },
+    { role: 'zoomIn', visible: false, accelerator: 'CmdOrCtrl+Plus' },
+    { role: 'zoomOut', visible: false, accelerator: 'CmdOrCtrl+-' },
+    { role: 'togglefullscreen', visible: false, accelerator: 'F11' },
+    { role: 'quit', visible: false, accelerator: 'CmdOrCtrl+Q' },
+    // The editing commands keep their shortcuts: the page has text fields everywhere, and these
+    // are what binds Ctrl+Z / Ctrl+C / Ctrl+V to them on Windows.
+    { role: 'undo', visible: false },
+    { role: 'redo', visible: false },
+    { role: 'cut', visible: false },
+    { role: 'copy', visible: false },
+    { role: 'paste', visible: false },
+    { role: 'selectAll', visible: false },
+    // This shell's own commands; they have no menu to live in, only their shortcuts.
     {
-      label: '文件',
-      submenu: [
-        { label: '重新启动 DSH', click: () => { void restart() } },
-        { type: 'separator' },
-        { label: '打开数据目录', click: () => { void shell.openPath(join(app.getPath('userData'), 'data')) } },
-        { label: '打开日志目录', click: () => { void shell.openPath(join(app.getPath('userData'), 'logs')) } },
-        { type: 'separator' },
-        { role: 'quit', label: '退出' },
-      ],
+      label: '重新启动 DSH',
+      visible: false,
+      accelerator: 'CmdOrCtrl+Shift+F5',
+      click: () => { void restart() },
     },
     {
-      label: '编辑',
-      submenu: [
-        { role: 'undo', label: '撤销' },
-        { role: 'redo', label: '重做' },
-        { type: 'separator' },
-        { role: 'cut', label: '剪切' },
-        { role: 'copy', label: '复制' },
-        { role: 'paste', label: '粘贴' },
-        { role: 'selectAll', label: '全选' },
-      ],
+      label: '打开数据目录',
+      visible: false,
+      accelerator: 'CmdOrCtrl+Shift+D',
+      click: () => { void shell.openPath(join(app.getPath('userData'), 'data')) },
     },
     {
-      label: '视图',
-      submenu: [
-        { role: 'reload', label: '重新加载' },
-        { role: 'toggleDevTools', label: '开发者工具' },
-        { type: 'separator' },
-        { role: 'resetZoom', label: '实际大小' },
-        { role: 'zoomIn', label: '放大' },
-        { role: 'zoomOut', label: '缩小' },
-        { type: 'separator' },
-        { role: 'togglefullscreen', label: '全屏' },
-      ],
+      label: '打开日志目录',
+      visible: false,
+      accelerator: 'CmdOrCtrl+Shift+L',
+      click: () => { void shell.openPath(join(app.getPath('userData'), 'logs')) },
     },
   ]
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
@@ -239,6 +264,16 @@ if (!app.requestSingleInstanceLock()) {
     })
 
     mainWindow = createWindow()
+    // Windows ignores the alpha of the window buttons' colour, so they take the opaque colour of
+    // the surface under them, which the page measures once DSH has drawn its own chrome.
+    if (process.platform === 'win32') {
+      ipcMain.on('window-caption', (event, color, symbolColor) => {
+        if (mainWindow === undefined || mainWindow.isDestroyed()) return
+        if (event.sender !== mainWindow.webContents) return
+        if (!cssColor(color) || !cssColor(symbolColor)) return
+        mainWindow.setTitleBarOverlay({ color, symbolColor })
+      })
+    }
     await mainWindow.loadFile(bootPage)
     await start()
 

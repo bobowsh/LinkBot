@@ -6,6 +6,16 @@ LinkBots 是一个 DSH（DeepSeek Harness）桌面版：Electron 壳 + 自带的
 - DSH 运行时是一个独立的 npm 工程（`runtime/`），打包时用 7z 压成一个 `dsh-runtime.7z`。
 - 架构参考 DS-Bot 的 `app/`（主进程 → Host 子进程 → DSH Web → 窗口），但不包含它的 UI、引擎和 Bot 插件。
 
+## 窗口
+
+没有原生标题栏，也没有菜单栏：窗口顶部直接是 DSH 页面。
+
+- Windows 用 `titleBarStyle: 'hidden'` + `titleBarOverlay`（高 40px），系统把最小化/最大化/关闭三个按钮画在页面右上角，`src/window-frame.mjs` 给出参数。
+- macOS 用 `titleBarStyle: 'hiddenInset'`，红绿灯留在左上角；其他平台保留系统标题栏。
+- preload 在页面 `<html>` 上打 `data-windows-titlebar` 标记并设 `--dsh-windows-titlebar-height: 40px`，DSH 前端据此在顶部留出可拖拽的标题栏带、把侧栏开关移进去；全屏时高度归零，不留空白。
+- 标题栏带的底色与符号色随深浅色主题走：页面用 canvas 量出实际表面色，经 IPC 交给主进程的 `setTitleBarOverlay`。
+- 菜单栏不显示，但应用菜单仍然保留，只为承载快捷键（`Ctrl+R` 重新加载、`F12` 开发者工具、`Ctrl+0/+/-` 缩放、`F11` 全屏、`Ctrl+Q` 退出、`Ctrl+Shift+F5` 重启 DSH、`Ctrl+Shift+D/L` 打开数据/日志目录）。
+
 ## 架构
 
 ```
@@ -24,7 +34,8 @@ profile 名为 `linkbot`，bundle 只有 `@deepseek-ai/dsh-base` 和 `@deepseek-
 
 | 路径 | 作用 |
 |---|---|
-| `src/main.mjs` | 主进程：单实例、窗口、菜单、导航限制、Host 生命周期 |
+| `src/main.mjs` | 主进程：单实例、窗口、菜单快捷键、导航限制、Host 生命周期 |
+| `src/window-frame.mjs` | 无边框窗口的参数：标题栏带高度、三个系统按钮的颜色 |
 | `src/host.mjs` | Host 子进程入口：导入运行时里的 DSH 并启动 profile |
 | `src/host-process.mjs` | 子进程的启动、输出脱敏、关闭 |
 | `src/runtime.mjs` | 运行时目录定位、7z 解压、校验 |

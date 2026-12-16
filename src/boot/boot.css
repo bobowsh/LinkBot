@@ -19,6 +19,21 @@ html, body {
   font: 14px/1.6 "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
 }
 
+/* The window has no title bar: the system's window buttons stand over the top of the page, so the
+   band they occupy is kept clear and draggable, as on the DSH page itself. */
+html[data-windows-titlebar] body {
+  padding-top: var(--dsh-windows-titlebar-height, 0);
+}
+
+html[data-windows-titlebar]:not([data-fullscreen]) body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--dsh-windows-titlebar-height, 0);
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
 .boot {
   min-height: 100%;
   display: flex;
