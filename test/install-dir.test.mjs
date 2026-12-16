@@ -29,9 +29,9 @@ test('no LinkBot install identifier survives in packaging config', () => {
 
 test('user data stays under LinkBot so an upgrade keeps its data', () => {
   const main = read('src/main.mjs')
-  // A development run beside the installed app can point at its own folder, but the default is
-  // still the original LinkBot one.
-  assert.match(main, /app\.setPath\('userData',\s*process\.env\.LINKBOT_USER_DATA \|\| join\(app\.getPath\('appData'\),\s*'LinkBot'\)\)/)
+  // A development run beside the installed app can point at its own folder; a packaged app always
+  // uses the original LinkBot one.
+  assert.match(main, /app\.setPath\('userData',\s*\(!app\.isPackaged && process\.env\.LINKBOT_USER_DATA\) \|\| join\(app\.getPath\('appData'\),\s*'LinkBot'\)\)/)
 
   const readme = read('README.md')
   assert.match(readme, /%APPDATA%\/LinkBot\/data/)

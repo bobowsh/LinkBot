@@ -106,10 +106,24 @@ function watchCaption() {
   const attach = () => {
     if (!document.body) return false
     document.body.append(probe)
-    const observer = new MutationObserver(send)
+    // Theme flips and layout churn arrive as bursts; one measurement per frame is enough, and a
+    // stylesheet being injected is not a reason to measure at all.
+    let frame
+    const schedule = () => {
+      if (frame !== undefined) return
+      frame = requestAnimationFrame(() => { frame = undefined; send() })
+    }
+    const observer = new MutationObserver((records) => {
+      if (records.every((record) => record.target instanceof HTMLStyleElement || record.target instanceof HTMLLinkElement)) return
+      schedule()
+    })
     observer.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme', 'style', 'class'] })
     observer.observe(document.head, { childList: true, subtree: true, characterData: true })
-    window.addEventListener('pagehide', () => { observer.disconnect(); probe.remove() }, { once: true })
+    window.addEventListener('pagehide', () => {
+      observer.disconnect()
+      if (frame !== undefined) cancelAnimationFrame(frame)
+      probe.remove()
+    }, { once: true })
     send()
     return true
   }

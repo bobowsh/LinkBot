@@ -37,7 +37,7 @@ test('macOS hides the title bar inset and leaves the traffic lights inside it', 
   const options = frameOptions('darwin', true)
   assert.equal(options.titleBarStyle, 'hiddenInset')
   assert.equal(options.titleBarOverlay, undefined)
-  assert.equal(options.trafficLightPosition.y, 12)
+  assert.equal(options.trafficLightPosition.y, 18)
 })
 
 test('every other platform keeps its system frame', () => {
@@ -85,8 +85,17 @@ test('the caption colours of the page reach the window buttons', () => {
   const main = read('src/main.mjs')
   assert.match(main, /ipcMain\.on\('window-caption'/)
   assert.match(main, /mainWindow\.setTitleBarOverlay\(\{ color, symbolColor \}\)/)
+  // Only this window's own top frame may set them.
+  assert.match(main, /if \(event\.sender !== mainWindow\.webContents\) return/)
+  assert.match(main, /if \(event\.senderFrame !== mainWindow\.webContents\.mainFrame\) return/)
   // Only a plain colour from this window's own page is accepted.
   assert.match(main, /if \(!cssColor\(color\) \|\| !cssColor\(symbolColor\)\) return/)
+})
+
+test('a packaged app never moves its user data folder', () => {
+  const main = read('src/main.mjs')
+  // The development override only applies to an unpackaged run, so an upgrade keeps its data.
+  assert.match(main, /\(!app\.isPackaged && process\.env\.LINKBOT_USER_DATA\) \|\| join\(app\.getPath\('appData'\), 'LinkBot'\)/)
 })
 
 test('the preload marks the page for the band on every load', () => {

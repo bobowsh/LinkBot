@@ -13,10 +13,10 @@ import { CAPTION_HEIGHT, captionFill, captionSymbol, cssColor, frameOptions, fra
 
 // The install directory was renamed from LinkBot to LinkBots, but user data must stay under the
 // original folder so an upgrade still finds its DSH home, remembered locations and host port.
-// Set this before app.ready, while Electron still accepts the override. LINKBOT_USER_DATA points a
-// development run beside the installed app at its own folder, which also keeps its single-instance
-// lock apart from the running install's.
-app.setPath('userData', process.env.LINKBOT_USER_DATA || join(app.getPath('appData'), 'LinkBot'))
+// Set this before app.ready, while Electron still accepts the override. A development run beside
+// the installed app takes its own folder through LINKBOT_USER_DATA, which also keeps its
+// single-instance lock apart from the running install's; a packaged app never moves its data.
+app.setPath('userData', (!app.isPackaged && process.env.LINKBOT_USER_DATA) || join(app.getPath('appData'), 'LinkBot'))
 
 const here = dirname(fileURLToPath(import.meta.url))
 const appRoot = join(here, '..')
@@ -269,7 +269,9 @@ if (!app.requestSingleInstanceLock()) {
     if (process.platform === 'win32') {
       ipcMain.on('window-caption', (event, color, symbolColor) => {
         if (mainWindow === undefined || mainWindow.isDestroyed()) return
+        // Only this window's own top frame may set the colour of its window buttons.
         if (event.sender !== mainWindow.webContents) return
+        if (event.senderFrame !== mainWindow.webContents.mainFrame) return
         if (!cssColor(color) || !cssColor(symbolColor)) return
         mainWindow.setTitleBarOverlay({ color, symbolColor })
       })

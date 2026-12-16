@@ -36,7 +36,8 @@ export function frameOptions(platform, dark) {
       titleBarOverlay: { height: CAPTION_HEIGHT, color: captionFill(dark), symbolColor: captionSymbol(dark) },
     }
   }
-  if (platform === 'darwin') return { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 12 } }
+  // The traffic lights sit inside the sidebar's own top row, as in DSH's desktop app.
+  if (platform === 'darwin') return { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 18 } }
   return {}
 }
 
