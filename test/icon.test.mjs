@@ -35,55 +35,88 @@ function readIcon(file) {
 
 const icons = readIcon('build/icon.ico')
 
+/** One block of the YAML config: its lines, up to the next key at column 0. */
+function yamlBlock(key) {
+  const lines = read('electron-builder.yml').split('\n')
+  const start = lines.findIndex((line) => line === `${key}:`)
+  assert.notEqual(start, -1, `electron-builder.yml has no ${key}: block`)
+  const rest = lines.slice(start + 1)
+  const end = rest.findIndex((line) => line !== '' && !/^[\s#]/.test(line))
+  return (end === -1 ? rest : rest.slice(0, end)).join('\n')
+}
+
 test('the icon is there and carries every size Windows asks for', () => {
   assert.equal(existsSync(join(root, 'build/icon.ico')), true)
-  assert.deepEqual(icons.map((image) => image.width), [16, 24, 32, 48, 64, 128, 256])
+  const sizes = icons.map((image) => image.width)
+  // 16 is the list box, 32 the taskbar and alt-tab, 48 the large icon view, 256 the app tile.
+  for (const required of [16, 24, 32, 48, 64, 128, 256]) {
+    assert.ok(sizes.includes(required), `build/icon.ico has no ${required}px image`)
+  }
+  // Ascending and unique: Windows picks the first image that fits, so the order is not cosmetic.
+  for (let i = 1; i < sizes.length; i++) assert.ok(sizes[i] > sizes[i - 1], `${sizes[i - 1]} then ${sizes[i]} is out of order`)
   // Square images: a tall or wide one renders as a squashed tile in the taskbar.
   for (const image of icons) assert.equal(image.height, image.width, `${image.width} is not square`)
 })
 
-test('every size is a 32-bit image', () => {
-  for (const image of icons) assert.equal(image.bitCount, 32, `${image.width}x${image.height} is ${image.bitCount}bpp`)
+test('the uncompressed sizes are 32-bit bitmaps', () => {
+  for (const image of icons.filter((entry) => !entry.png)) {
+    assert.equal(image.bitCount, 32, `${image.width}x${image.height} is ${image.bitCount}bpp`)
+  }
 })
 
-test('small sizes are BMP entries, large ones PNG', () => {
-  for (const image of icons) {
-    if (image.width <= 48) {
-      assert.equal(image.png, false, `${image.width}x${image.height} is a PNG, which old icon readers drop`)
-      // A DIB entry: a 40-byte BITMAPINFOHEADER, BGRA pixels for the image and the height doubled,
-      // then the 1bpp AND mask padded to 4 bytes per row.
-      assert.equal(image.payload.readUInt32LE(0), 40, `${image.width}x${image.height} header is not 40 bytes`)
-      assert.equal(image.payload.readInt32LE(4), image.width, `${image.width} header width`)
-      assert.equal(image.payload.readInt32LE(8), image.height * 2, `${image.height} header height is not doubled`)
-      assert.equal(image.payload.readUInt16LE(12), 1, 'one colour plane')
-      assert.equal(image.payload.readUInt16LE(14), 32, 'header bit count')
-      assert.equal(image.payload.readUInt32LE(16), 0, 'BI_RGB: uncompressed')
-      const maskRow = Math.ceil(image.width / 32) * 4
-      const expected = 40 + image.width * image.height * 4 + maskRow * image.height
-      assert.equal(image.payload.length, expected, `${image.width}x${image.height} payload size`)
-    } else {
-      assert.equal(image.png, true, `${image.width}x${image.height} should stay a PNG entry`)
-      assert.equal(image.payload.toString('latin1', 12, 16), 'IHDR', 'a PNG payload starts with IHDR')
-      assert.equal(image.payload.readUInt32BE(16), image.width, 'PNG width')
-      assert.equal(image.payload.readUInt32BE(20), image.height, 'PNG height')
-      // Colour type 6 is RGBA: without the alpha channel the rounded corners come out black.
-      assert.equal(image.payload[25], 6, 'colour type 6 (RGBA)')
+test('small sizes are BMP entries with a correct transparency mask', () => {
+  for (const image of icons.filter((entry) => entry.width <= 48)) {
+    const { width, height, payload } = image
+    assert.equal(image.png, false, `${width}x${height} is a PNG, which old icon readers drop`)
+    // A DIB entry: a 40-byte BITMAPINFOHEADER, BGRA pixels for the image and the height doubled,
+    // then the 1bpp AND mask padded to 4 bytes per row.
+    assert.equal(payload.readUInt32LE(0), 40, `${width}x${height} header is not 40 bytes`)
+    assert.equal(payload.readInt32LE(4), width, `${width} header width`)
+    assert.equal(payload.readInt32LE(8), height * 2, `${height} header height is not doubled`)
+    assert.equal(payload.readUInt16LE(12), 1, 'one colour plane')
+    assert.equal(payload.readUInt16LE(14), 32, 'header bit count')
+    assert.equal(payload.readUInt32LE(16), 0, 'BI_RGB: uncompressed')
+    const maskRow = Math.ceil(width / 32) * 4
+    const pixels = 40 + width * height * 4
+    assert.equal(payload.length, pixels + maskRow * height, `${width}x${height} payload size`)
+    // The AND mask must be 1 exactly where the pixel is fully transparent: a reader that ignores
+    // alpha draws a black corner wherever a clear bit faces a transparent pixel.
+    const mask = payload.subarray(pixels)
+    for (let y = 0; y < height; y++) {
+      // Both the bitmap rows and the mask rows are bottom-up, so display row y is stored last.
+      const stored = height - 1 - y
+      for (let x = 0; x < width; x++) {
+        const alpha = payload.readUInt8(40 + (stored * width + x) * 4 + 3)
+        const bit = (mask[stored * maskRow + (x >> 3)] >> (7 - (x & 7))) & 1
+        if (alpha === 0) assert.equal(bit, 1, `${width}x${height} pixel ${x},${y} is transparent but the mask bit is clear`)
+        else assert.equal(bit, 0, `${width}x${height} pixel ${x},${y} is drawn but the mask bit is set`)
+      }
     }
   }
 })
 
-test('the exe, the installer and the uninstaller all take that one icon', () => {
-  const config = read('electron-builder.yml')
-  const line = (pattern, why) => {
-    const found = pattern.exec(config)
-    assert.notEqual(found, null, why)
-    return found[1]
+test('large sizes stay PNG entries', () => {
+  for (const image of icons.filter((entry) => entry.width >= 64)) {
+    assert.equal(image.png, true, `${image.width}x${image.height} should stay a PNG entry`)
+    assert.equal(image.payload.toString('latin1', 12, 16), 'IHDR', 'a PNG payload starts with IHDR')
+    assert.equal(image.payload.readUInt32BE(16), image.width, 'PNG width')
+    assert.equal(image.payload.readUInt32BE(20), image.height, 'PNG height')
+    // Colour type 6 is RGBA: without the alpha channel the rounded corners come out black.
+    assert.equal(image.payload[25], 6, 'colour type 6 (RGBA)')
   }
-  assert.equal(line(/^win:\n(?:[ \t].*\n)*?[ \t]+icon:[ \t]*(\S+)/m, 'win.icon is not set'), 'build/icon.ico')
-  assert.equal(line(/^nsis:\n(?:[ \t].*\n)*?[ \t]+installerIcon:[ \t]*(\S+)/m, 'nsis.installerIcon is not set'), 'build/icon.ico')
-  assert.equal(line(/^nsis:\n(?:[ \t].*\n)*?[ \t]+uninstallerIcon:[ \t]*(\S+)/m, 'nsis.uninstallerIcon is not set'), 'build/icon.ico')
-  // The window needs the file too, and a packaged app only has what extraResources ships.
-  assert.match(config, /- from: build\/icon\.ico\n\s+to: icon\.ico/, 'the icon does not travel with the app')
+})
+
+test('the exe, the installer and the uninstaller all take that one icon', () => {
+  assert.equal(/^\s+icon:[ \t]*(\S+)$/m.exec(yamlBlock('win'))?.[1], 'build/icon.ico', 'win.icon is not set')
+  const nsis = yamlBlock('nsis')
+  assert.equal(/^\s+installerIcon:[ \t]*(\S+)$/m.exec(nsis)?.[1], 'build/icon.ico', 'nsis.installerIcon is not set')
+  assert.equal(/^\s+uninstallerIcon:[ \t]*(\S+)$/m.exec(nsis)?.[1], 'build/icon.ico', 'nsis.uninstallerIcon is not set')
+})
+
+test('the icon travels with the app, as an extra resource', () => {
+  // The window needs the file too, and a packaged app only has what extraResources ships: the pair
+  // has to sit in that block, not merely somewhere in the file.
+  assert.match(yamlBlock('extraResources'), /- from: build\/icon\.ico\s*\n\s+to: icon\.ico/, 'the icon is not an extra resource')
 })
 
 test('the window is created with that icon, packaged or from source', () => {
