@@ -3,6 +3,8 @@ runtime/node_modules/
 # Build output; the NSIS include beside it is source.
 build/*
 !build/installer.nsh
+# The icon is source too: it is what the exe, its window and the installer carry.
+!build/*.ico
 dist-pack/
 .npm-cache/
 tmp/

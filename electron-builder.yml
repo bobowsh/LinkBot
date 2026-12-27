@@ -23,11 +23,20 @@ extraResources:
     to: dsh-runtime.7z
   - from: build/tools
     to: tools
+  # The same icon the exe carries: the shell hands it to its own window, which keeps the taskbar
+  # and alt-tab showing it even where Windows would not fall back to the exe's icon.
+  - from: build/icon.ico
+    to: icon.ico
 win:
+  # One icon for the exe, its shortcuts, the uninstall entry and the installer: build/icon.ico
+  # holds the sizes each of them asks for (16 to 256).
+  icon: build/icon.ico
   target:
     - target: nsis
       arch: [x64]
 nsis:
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
   oneClick: false
   perMachine: false
   allowElevation: false
