@@ -21,6 +21,9 @@ app.setPath('userData', (!app.isPackaged && process.env.LINKBOT_USER_DATA) || jo
 const here = dirname(fileURLToPath(import.meta.url))
 const appRoot = join(here, '..')
 const bootPage = join(here, 'boot', 'boot.html')
+// The app's own icon, for the window itself. A packaged app carries it beside the asar
+// (extraResources), so it never depends on what the install directory happens to hold.
+const windowIcon = app.isPackaged ? join(process.resourcesPath, 'icon.ico') : join(appRoot, 'build', 'icon.ico')
 
 /** @type {BrowserWindow | undefined} */
 let mainWindow
@@ -56,6 +59,7 @@ function createWindow() {
     minHeight: 600,
     show: false,
     title: 'LinkBots',
+    icon: windowIcon,
     backgroundColor: '#0f1115',
     // No native title bar and no menu bar: the system window buttons stand over the top of the
     // page, whose own chrome DSH draws there once the preload marks the document for it.
