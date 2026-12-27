@@ -37,12 +37,34 @@ const icons = readIcon('build/icon.ico')
 
 /** One block of the YAML config: its lines, up to the next key at column 0. */
 function yamlBlock(key) {
-  const lines = read('electron-builder.yml').split('\n')
+  // Split on both line endings: a Windows checkout must read the same block.
+  const lines = read('electron-builder.yml').split(/\r?\n/u)
   const start = lines.findIndex((line) => line === `${key}:`)
   assert.notEqual(start, -1, `electron-builder.yml has no ${key}: block`)
   const rest = lines.slice(start + 1)
   const end = rest.findIndex((line) => line !== '' && !/^[\s#]/.test(line))
   return (end === -1 ? rest : rest.slice(0, end)).join('\n')
+}
+
+/**
+ * The `from`/`to` pairs of a list block, with comments dropped and the key order ignored: YAML
+ * maps are unordered, so `to:` may come first, and a commented-out line is not an entry.
+ */
+function yamlPairs(block) {
+  const pairs = []
+  for (const line of block.split('\n')) {
+    const text = line.trim()
+    if (text === '' || text.startsWith('#')) continue
+    const item = /^-\s*(?:(\w+):\s*(\S+))?$/u.exec(text)
+    if (item !== null) {
+      pairs.push({})
+      if (item[1] !== undefined) pairs.at(-1)[item[1]] = item[2]
+      continue
+    }
+    const key = /^(\w+):\s*(\S+)$/u.exec(text)
+    if (key !== null && pairs.length > 0) pairs.at(-1)[key[1]] = key[2]
+  }
+  return pairs
 }
 
 test('the icon is there and carries every size Windows asks for', () => {
@@ -95,15 +117,18 @@ test('small sizes are BMP entries with a correct transparency mask', () => {
   }
 })
 
-test('large sizes stay PNG entries', () => {
-  for (const image of icons.filter((entry) => entry.width >= 64)) {
-    assert.equal(image.png, true, `${image.width}x${image.height} should stay a PNG entry`)
+test('a PNG entry is a valid RGBA image', () => {
+  // Large sizes are PNG here because that is what this icon is; a DIB at 96 or 128 is legal too
+  // (Windows reads either), so the format is not pinned, only the validity of what is there.
+  for (const image of icons.filter((entry) => entry.png)) {
     assert.equal(image.payload.toString('latin1', 12, 16), 'IHDR', 'a PNG payload starts with IHDR')
     assert.equal(image.payload.readUInt32BE(16), image.width, 'PNG width')
     assert.equal(image.payload.readUInt32BE(20), image.height, 'PNG height')
     // Colour type 6 is RGBA: without the alpha channel the rounded corners come out black.
     assert.equal(image.payload[25], 6, 'colour type 6 (RGBA)')
   }
+  // The 256 image is the one the app tile shows; something at that size must be there.
+  assert.ok(icons.some((entry) => entry.width === 256), 'no 256px image')
 })
 
 test('the exe, the installer and the uninstaller all take that one icon', () => {
@@ -116,7 +141,11 @@ test('the exe, the installer and the uninstaller all take that one icon', () => 
 test('the icon travels with the app, as an extra resource', () => {
   // The window needs the file too, and a packaged app only has what extraResources ships: the pair
   // has to sit in that block, not merely somewhere in the file.
-  assert.match(yamlBlock('extraResources'), /- from: build\/icon\.ico\s*\n\s+to: icon\.ico/, 'the icon is not an extra resource')
+  const pairs = yamlPairs(yamlBlock('extraResources'))
+  assert.ok(
+    pairs.some((pair) => pair.from === 'build/icon.ico' && pair.to === 'icon.ico'),
+    `the icon is not an extra resource: ${JSON.stringify(pairs)}`,
+  )
 })
 
 test('the window is created with that icon, packaged or from source', () => {
